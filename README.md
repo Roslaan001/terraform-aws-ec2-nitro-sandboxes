@@ -28,6 +28,7 @@ Run Terraform from `examples/ec2` after configuring AWS credentials. Review the 
 
 ## Related repositories
 
+- [Reusable EKS workload module](https://github.com/Roslaan001/terraform-aws-eks-nitro-sandbox-workload)
 - [EKS Nitro Sandboxes](https://github.com/Roslaan001/terraform-aws-eks-nitro-sandboxes)
 - [ECS Nitro Sandboxes](https://github.com/Roslaan001/terraform-aws-ecs-nitro-sandboxes)
 
