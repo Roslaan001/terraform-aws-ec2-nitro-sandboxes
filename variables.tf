@@ -1,44 +1,68 @@
 variable "instance_name" {
-  description = "Name tag for the EC2 Nitro Sandbox host instance"
+  description = "Name tag and resource prefix for the EC2 Nitro Sandbox parent host."
   type        = string
   default     = "nitro-sandbox-host"
 }
 
 variable "environment" {
-  description = "Environment name (e.g., dev, prod)"
+  description = "Environment label applied to resources."
   type        = string
   default     = "dev"
 }
 
 variable "vpc_id" {
-  description = "ID of the VPC where the EC2 instance will be deployed"
+  description = "VPC where the parent host will run."
   type        = string
 }
 
 variable "subnet_id" {
-  description = "ID of the private subnet where the EC2 instance will reside"
+  description = "Subnet with HTTPS egress to SSM, package repositories, and GitHub releases."
   type        = string
 }
 
 variable "instance_type" {
-  description = "Nitro-based EC2 instance type supporting Nitro Enclaves and MicroVMs (e.g. c6i.xlarge, m6i.xlarge, c7g.xlarge)"
+  description = "Nitro Sandbox-capable x86_64 instance type, xlarge or larger."
   type        = string
-  default     = "c6i.xlarge"
+  default     = "m6i.xlarge"
 
   validation {
-    condition     = can(regex("^(c6i|m6i|r6i|c7g|m7g|r7g|c6a|m6a|r6a)\\.", var.instance_type))
-    error_message = "instance_type must be a Nitro-based family (c6i, m6i, r6i, c7g, m7g, r7g, c6a, m6a, r6a) that supports Nitro hypervisor virtualization."
+    condition = anytrue([
+      for family in ["c5", "c5a", "c5n", "c6a", "c6i", "c6id", "c6in", "m5", "m5a", "m5n", "m6a", "m6i", "m6id", "m6in", "r5", "r5a", "r5b", "r5d", "r5dn", "r5n", "r6a", "r6i", "r6id", "r6in"] : startswith(var.instance_type, "${family}.")
+    ]) && can(regex("\\.(xlarge|[2-9][0-9]*xlarge|1[0-9]+xlarge)$", var.instance_type))
+    error_message = "instance_type must be a supported x86_64 Nitro Sandbox family and size xlarge or larger."
   }
 }
 
-variable "enable_nitro_enclaves" {
-  description = "Whether to enable Nitro Enclaves / hardware-enforced sandbox option on the EC2 instance"
+variable "associate_public_ip_address" {
+  description = "Assign a public IP when the subnet has an internet-gateway route. Keep inbound security-group rules closed."
   type        = bool
-  default     = true
+  default     = false
+}
+
+variable "memory_pool_gib" {
+  description = "Parent-instance memory reserved at boot for Nitro Sandboxes."
+  type        = number
+  default     = 4
+
+  validation {
+    condition     = var.memory_pool_gib >= 1 && var.memory_pool_gib <= 16 && floor(var.memory_pool_gib) == var.memory_pool_gib
+    error_message = "memory_pool_gib must be a whole number between 1 and 16."
+  }
+}
+
+variable "firecracker_version" {
+  description = "Firecracker release version to install; Nitro Sandbox support requires version 1.18.0 or later."
+  type        = string
+  default     = "1.18.0"
+
+  validation {
+    condition     = can(regex("^[0-9]+\\.[0-9]+\\.[0-9]+$", var.firecracker_version))
+    error_message = "firecracker_version must be a semantic version such as 1.18.0."
+  }
 }
 
 variable "root_volume_size" {
-  description = "Size of the encrypted root EBS volume in GiB"
+  description = "Encrypted root EBS volume size in GiB."
   type        = number
   default     = 50
 
@@ -49,7 +73,7 @@ variable "root_volume_size" {
 }
 
 variable "tags" {
-  description = "Tags to apply to all EC2 resources"
+  description = "Tags applied to supported EC2 and IAM resources."
   type        = map(string)
   default     = {}
 }

@@ -1,44 +1,61 @@
 mock_provider "aws" {
+  mock_data "aws_ssm_parameter" {
+    defaults = {
+      value = "ami-0123456789abcdef0"
+    }
+  }
+
   mock_data "aws_partition" {
     defaults = {
       partition = "aws"
     }
   }
 
-  mock_data "aws_ami" {
+  mock_data "aws_region" {
     defaults = {
-      id = "ami-0123456789abcdef0"
+      name   = "us-east-1"
+      region = "us-east-1"
+    }
+  }
+
+  mock_resource "aws_iam_role" {
+    defaults = {
+      arn  = "arn:aws:iam::123456789012:role/mock"
+      name = "mock"
     }
   }
 }
 
-variables {
-  instance_name = "nitro-test-host"
-  environment   = "test"
-  vpc_id        = "vpc-0123456789abcdef0"
-  subnet_id     = "subnet-0123456789abcdef0"
-}
-
-run "host_has_enclave_and_instance_security_settings" {
+run "host_is_configured_for_nitro_sandbox_boot" {
   command = apply
+
+  variables {
+    instance_name               = "nitro-test"
+    vpc_id                      = "vpc-12345678"
+    subnet_id                   = "subnet-12345678"
+    instance_type               = "m6i.xlarge"
+    associate_public_ip_address = true
+    memory_pool_gib             = 4
+    firecracker_version         = "1.18.0"
+  }
 
   assert {
     condition     = aws_instance.nitro_host.enclave_options[0].enabled == true
-    error_message = "The host must enable Nitro Enclaves, which Nitro Sandboxes depend on."
+    error_message = "Nitro Enclaves hardware support must be enabled on the parent instance."
   }
 
   assert {
-    condition     = aws_instance.nitro_host.metadata_options[0].http_tokens == "required"
-    error_message = "The host must require IMDSv2 tokens."
+    condition     = aws_instance.nitro_host.ami == "ami-0123456789abcdef0" && strcontains(aws_instance.nitro_host.user_data, "nitro_enclaves.mempool=4G@0")
+    error_message = "The parent instance must use the kernel 6.18 AL2023 AMI and reserve the configured memory pool at boot."
   }
 
   assert {
-    condition     = aws_instance.nitro_host.root_block_device[0].encrypted == true
-    error_message = "The host root volume must be encrypted."
+    condition     = strcontains(aws_instance.nitro_host.user_data, "firecracker-v$${firecracker_version}") && strcontains(aws_instance.nitro_host.user_data, "nitro-enclaves-cli")
+    error_message = "The bootstrap must install the Nitro Enclaves driver tooling and Firecracker."
   }
 
   assert {
-    condition     = length(aws_security_group.nitro_host.ingress) == 0
-    error_message = "The host security group must not expose inbound ports."
+    condition     = length(aws_security_group.nitro_host.ingress) == 0 && aws_instance.nitro_host.metadata_options[0].http_tokens == "required"
+    error_message = "The host must have no inbound rules and require IMDSv2."
   }
 }

@@ -1,29 +1,44 @@
 output "instance_id" {
-  description = "ID of the Nitro Sandbox host EC2 instance"
+  description = "ID of the EC2 Nitro Sandbox parent instance."
   value       = aws_instance.nitro_host.id
 }
 
 output "instance_arn" {
-  description = "ARN of the Nitro Sandbox host EC2 instance"
+  description = "ARN of the EC2 Nitro Sandbox parent instance."
   value       = aws_instance.nitro_host.arn
 }
 
 output "private_ip" {
-  description = "Private IP address of the Nitro host instance"
+  description = "Private IP address of the parent instance."
   value       = aws_instance.nitro_host.private_ip
 }
 
 output "security_group_id" {
-  description = "Security group ID for the Nitro host"
+  description = "Security group ID; no inbound rules are configured."
   value       = aws_security_group.nitro_host.id
 }
 
 output "iam_role_arn" {
-  description = "IAM role ARN attached to the instance profile"
+  description = "IAM role attached to the instance profile for Systems Manager access."
   value       = aws_iam_role.nitro_host.arn
 }
 
 output "nitro_enclaves_enabled" {
-  description = "Whether Nitro Enclaves hardware isolation is enabled on the instance"
-  value       = var.enable_nitro_enclaves
+  description = "True because Nitro Enclaves hardware support is enabled for Nitro Sandbox hosting."
+  value       = aws_instance.nitro_host.enclave_options[0].enabled
+}
+
+output "firecracker_version" {
+  description = "Firecracker version installed by the parent host bootstrap."
+  value       = var.firecracker_version
+}
+
+output "memory_pool_gib" {
+  description = "GiB reserved at boot for Nitro Sandbox guests."
+  value       = var.memory_pool_gib
+}
+
+output "ssm_connect_command" {
+  description = "AWS CLI command to open a Systems Manager session to the parent instance."
+  value       = "aws ssm start-session --target ${aws_instance.nitro_host.id} --region ${data.aws_region.current.region}"
 }

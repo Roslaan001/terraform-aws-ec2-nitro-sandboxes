@@ -1,68 +1,37 @@
 data "aws_partition" "current" {}
+data "aws_region" "current" {}
 
-# 1. Fetch latest Amazon Linux 2023 AMI optimized for Nitro
-data "aws_ami" "al2023" {
-  most_recent = true
-  owners      = ["amazon"]
-
-  filter {
-    name   = "name"
-    values = ["al2023-ami-2023.*-x86_64"]
-  }
-
-  filter {
-    name   = "virtualization-type"
-    values = ["hvm"]
-  }
-
-  filter {
-    name   = "architecture"
-    values = ["x86_64"]
-  }
+data "aws_ssm_parameter" "al2023_kernel_618" {
+  name = "/aws/service/ami-amazon-linux-latest/al2023-ami-kernel-6.18-x86_64"
 }
 
-# 2. Security Group: Zero public ingress; HTTPS egress only
 resource "aws_security_group" "nitro_host" {
   name_prefix = "${var.instance_name}-sg-"
-  description = "Security group for Nitro Sandbox host instance (zero inbound, SSM only)"
+  description = "EC2 Nitro Sandbox parent host; no inbound rules"
   vpc_id      = var.vpc_id
 
-  #trivy:ignore:AVD-AWS-0104:Required for outbound HTTPS for SSM and OS packages
   egress {
-    description = "Allow HTTPS outbound for OS packages, SSM, and AWS APIs"
+    description = "HTTPS for SSM, package repositories, and Firecracker download"
     from_port   = 443
     to_port     = 443
     protocol    = "tcp"
     cidr_blocks = ["0.0.0.0/0"]
   }
 
-  tags = merge(
-    var.tags,
-    {
-      Environment = var.environment
-      Name        = "${var.instance_name}-sg"
-    }
-  )
+  tags = merge(var.tags, { Environment = var.environment, Name = "${var.instance_name}-sg" })
 }
 
-# 3. IAM Role & Instance Profile for AWS Systems Manager (No SSH required)
 resource "aws_iam_role" "nitro_host" {
   name_prefix = "${var.instance_name}-role-"
-  description = "IAM role for Nitro Sandbox host with SSM management"
-
+  description = "SSM management role for the EC2 Nitro Sandbox parent host"
   assume_role_policy = jsonencode({
     Version = "2012-10-17"
-    Statement = [
-      {
-        Effect = "Allow"
-        Principal = {
-          Service = "ec2.amazonaws.com"
-        }
-        Action = "sts:AssumeRole"
-      }
-    ]
+    Statement = [{
+      Effect    = "Allow"
+      Principal = { Service = "ec2.amazonaws.com" }
+      Action    = "sts:AssumeRole"
+    }]
   })
-
   tags = var.tags
 }
 
@@ -74,25 +43,26 @@ resource "aws_iam_role_policy_attachment" "ssm" {
 resource "aws_iam_instance_profile" "nitro_host" {
   name_prefix = "${var.instance_name}-profile-"
   role        = aws_iam_role.nitro_host.name
+  tags        = var.tags
 }
 
-# 4. Nitro Sandbox Host EC2 Instance
 resource "aws_instance" "nitro_host" {
-  ami                    = data.aws_ami.al2023.id
-  instance_type          = var.instance_type
-  subnet_id              = var.subnet_id
-  vpc_security_group_ids = [aws_security_group.nitro_host.id]
-  iam_instance_profile   = aws_iam_instance_profile.nitro_host.name
+  ami                         = data.aws_ssm_parameter.al2023_kernel_618.value
+  instance_type               = var.instance_type
+  subnet_id                   = var.subnet_id
+  vpc_security_group_ids      = [aws_security_group.nitro_host.id]
+  iam_instance_profile        = aws_iam_instance_profile.nitro_host.name
+  associate_public_ip_address = var.associate_public_ip_address
 
   enclave_options {
-    enabled = var.enable_nitro_enclaves
+    enabled = true
   }
 
   metadata_options {
     http_endpoint               = "enabled"
-    http_tokens                 = "required" # IMDSv2 strictly enforced
+    http_tokens                 = "required"
     http_put_response_hop_limit = 1
-    instance_metadata_tags      = "enabled"
+    instance_metadata_tags      = "disabled"
   }
 
   root_block_device {
@@ -101,32 +71,42 @@ resource "aws_instance" "nitro_host" {
     volume_type = "gp3"
   }
 
-  user_data = <<-EOF
-              #!/bin/bash
-              set -euo pipefail
+  user_data = <<-USERDATA
+    #!/bin/bash
+    set -euo pipefail
+    exec > >(tee -a /var/log/nitro-sandbox-bootstrap.log) 2>&1
 
-              echo "Configuring AWS Nitro Sandbox Host Environment..."
-              dnf update -y
-              dnf install -y aws-nitro-enclaves-cli aws-nitro-enclaves-cli-devel
+    # Amazon Linux 2023 includes curl-minimal, which conflicts with the full curl package.
+    dnf install -y aws-nitro-enclaves-cli kernel6.18 tar gzip
+    install -d -m 0755 /usr/local/bin
 
-              # Add ec2-user to nitro-enclaves group
-              usermod -aG ne ec2-user
+    firecracker_version="${var.firecracker_version}"
+    architecture="$(uname -m)"
+    archive="/tmp/firecracker.tgz"
+    release_url="https://github.com/firecracker-microvm/firecracker/releases/download/v$${firecracker_version}/firecracker-v$${firecracker_version}-$${architecture}.tgz"
+    curl --fail --location --silent --show-error "$${release_url}" --output "$${archive}"
+    tar -xzf "$${archive}" -C /tmp
+    install -m 0755 "/tmp/release-v$${firecracker_version}-$${architecture}/firecracker-v$${firecracker_version}-$${architecture}" /usr/local/bin/firecracker
+    firecracker --version
 
-              # Configure Nitro Enclaves allocator
-              systemctl enable --now nitro-enclaves-allocator.service
+    installed_kernel="$(rpm -q --qf '%%{VERSION}-%%{RELEASE}' kernel6.18)"
+    if [[ "$(printf '%s\n' '6.18.51-120.162.amzn2023' "$${installed_kernel}" | sort -V | head -n1)" != "6.18.51-120.162.amzn2023" ]]; then
+      echo "kernel6.18 $${installed_kernel} is older than the Nitro Sandbox minimum" >&2
+      exit 1
+    fi
 
-              # Check Nitro system capability
-              nitro-cli --version || true
+    if ! grep -q 'nitro_enclaves.mempool=' /proc/cmdline; then
+      grubby --update-kernel=ALL --args="nitro_enclaves.mempool=${var.memory_pool_gib}G@0"
+      sync
+      systemctl reboot
+    fi
+  USERDATA
 
-              echo "Nitro Sandbox Host Bootstrap Complete."
-              EOF
+  user_data_replace_on_change = true
 
-  tags = merge(
-    var.tags,
-    {
-      Environment                   = var.environment
-      Name                          = var.instance_name
-      "sandbox.aws.amazon.com/type" = "nitro-host"
-    }
-  )
+  tags = merge(var.tags, {
+    Environment                   = var.environment
+    Name                          = var.instance_name
+    "sandbox.aws.amazon.com/type" = "nitro-sandbox-parent"
+  })
 }
