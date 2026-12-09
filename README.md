@@ -43,7 +43,41 @@ terraform destroy
 
 After the first boot, the instance reboots once to activate the reserved memory pool. Wait for SSM to report the instance online, then verify `firecracker --version`, `uname -r`, and the reserved pool in `dmesg` before launching a guest.
 
+## Inputs
+
+| Name | Description | Type | Default | Required |
+| --- | --- | --- | --- | :---: |
+| `vpc_id` | VPC where the parent host will run | `string` | n/a | yes |
+| `subnet_id` | Subnet with HTTPS egress to SSM, package repositories, and GitHub releases | `string` | n/a | yes |
+| `instance_name` | Name tag and resource prefix for the EC2 Nitro Sandbox parent host | `string` | `"nitro-sandbox-host"` | no |
+| `environment` | Environment label applied to resources | `string` | `"dev"` | no |
+| `instance_type` | Nitro Sandbox-capable x86_64 instance type, `xlarge` or larger | `string` | `"m6i.xlarge"` | no |
+| `associate_public_ip_address` | Assign a public IP when the subnet has an internet-gateway route | `bool` | `false` | no |
+| `memory_pool_gib` | Parent-instance memory reserved at boot for Nitro Sandboxes (`1`–`16`) | `number` | `4` | no |
+| `firecracker_version` | Firecracker release version to install (`1.18.0` or later) | `string` | `"1.18.0"` | no |
+| `root_volume_size` | Encrypted root EBS volume size in GiB (`30`–`500`) | `number` | `50` | no |
+| `tags` | Tags applied to supported EC2 and IAM resources | `map(string)` | `{}` | no |
+
+## Outputs
+
+| Name | Description |
+| --- | --- |
+| `instance_id` | ID of the EC2 Nitro Sandbox parent instance |
+| `instance_arn` | ARN of the EC2 Nitro Sandbox parent instance |
+| `private_ip` | Private IP address of the parent instance |
+| `security_group_id` | Security group ID (no inbound rules configured) |
+| `iam_role_arn` | IAM role attached to the instance profile for Systems Manager access |
+| `nitro_enclaves_enabled` | Whether Nitro Enclaves hardware support is enabled on the instance |
+| `firecracker_version` | Firecracker version installed by the parent host bootstrap |
+| `memory_pool_gib` | GiB reserved at boot for Nitro Sandbox guests |
+| `ssm_connect_command` | AWS CLI command to open a Systems Manager session to the parent instance |
+
 ## Related repositories
 
+- [EC2 Nitro Sandbox parent AMI](https://github.com/Roslaan001/terraform-aws-ec2-nitro-sandbox-ami)
 - [Reusable EKS workload module](https://github.com/Roslaan001/terraform-aws-eks-nitro-sandbox-workload)
 - [ECS Nitro Sandboxes](https://github.com/Roslaan001/terraform-aws-ecs-nitro-sandboxes)
+
+## License
+
+Apache 2.0. See [LICENSE](LICENSE) for details.
