@@ -20,6 +20,17 @@ variable "subnet_id" {
   type        = string
 }
 
+variable "ami_id" {
+  description = "Optional pre-built Nitro Sandbox parent AMI ID (for example from terraform-aws-ec2-nitro-sandbox-ami). When set, skips the stock AL2023 lookup and first-boot user_data bootstrap."
+  type        = string
+  default     = null
+
+  validation {
+    condition     = var.ami_id == null || can(regex("^ami-[0-9a-f]{8,17}$", var.ami_id))
+    error_message = "ami_id must be null or a valid EC2 AMI ID (ami-...)."
+  }
+}
+
 variable "instance_type" {
   description = "Nitro Sandbox-capable x86_64 instance type, xlarge or larger."
   type        = string

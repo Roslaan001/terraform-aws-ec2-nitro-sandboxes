@@ -2,7 +2,8 @@ data "aws_partition" "current" {}
 data "aws_region" "current" {}
 
 data "aws_ssm_parameter" "al2023_kernel_618" {
-  name = "/aws/service/ami-amazon-linux-latest/al2023-ami-kernel-6.18-x86_64"
+  count = var.ami_id == null ? 1 : 0
+  name  = "/aws/service/ami-amazon-linux-latest/al2023-ami-kernel-6.18-x86_64"
 }
 
 resource "aws_security_group" "nitro_host" {
@@ -47,7 +48,7 @@ resource "aws_iam_instance_profile" "nitro_host" {
 }
 
 resource "aws_instance" "nitro_host" {
-  ami                         = data.aws_ssm_parameter.al2023_kernel_618.value
+  ami                         = var.ami_id != null ? var.ami_id : data.aws_ssm_parameter.al2023_kernel_618[0].value
   instance_type               = var.instance_type
   subnet_id                   = var.subnet_id
   vpc_security_group_ids      = [aws_security_group.nitro_host.id]
@@ -71,7 +72,7 @@ resource "aws_instance" "nitro_host" {
     volume_type = "gp3"
   }
 
-  user_data = <<-USERDATA
+  user_data = var.ami_id != null ? null : <<-USERDATA
     #!/bin/bash
     set -euo pipefail
     exec > >(tee -a /var/log/nitro-sandbox-bootstrap.log) 2>&1

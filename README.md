@@ -27,7 +27,7 @@ module "ec2_sandbox" {
 }
 ```
 
-The subnet must provide HTTPS access to Systems Manager, Amazon Linux repositories, and GitHub release assets. Use VPC endpoints or a NAT path for private subnets. The included example uses a public subnet and assigns a public IP while keeping inbound traffic blocked.
+The subnet must provide HTTPS access to Systems Manager, Amazon Linux repositories, and GitHub release assets when bootstrapping from stock AL2023. To skip first-boot provisioning and reboot, pass a pre-built regional AMI from [terraform-aws-ec2-nitro-sandbox-ami](https://github.com/Roslaan001/terraform-aws-ec2-nitro-sandbox-ami) in `ami_id`. Use VPC endpoints or a NAT path for private subnets. The included example uses a public subnet and assigns a public IP while keeping inbound traffic blocked.
 
 ## Run the example
 
@@ -51,6 +51,7 @@ After the first boot, the instance reboots once to activate the reserved memory 
 | `subnet_id` | Subnet with HTTPS egress to SSM, package repositories, and GitHub releases | `string` | n/a | yes |
 | `instance_name` | Name tag and resource prefix for the EC2 Nitro Sandbox parent host | `string` | `"nitro-sandbox-host"` | no |
 | `environment` | Environment label applied to resources | `string` | `"dev"` | no |
+| `ami_id` | Optional pre-built Nitro Sandbox parent AMI ID (skips stock AL2023 lookup and first-boot bootstrap when set) | `string` | `null` | no |
 | `instance_type` | Nitro Sandbox-capable x86_64 instance type, `xlarge` or larger | `string` | `"m6i.xlarge"` | no |
 | `associate_public_ip_address` | Assign a public IP when the subnet has an internet-gateway route | `bool` | `false` | no |
 | `memory_pool_gib` | Parent-instance memory reserved at boot for Nitro Sandboxes (`1`–`16`) | `number` | `4` | no |

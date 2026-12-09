@@ -59,3 +59,19 @@ run "host_is_configured_for_nitro_sandbox_boot" {
     error_message = "The host must have no inbound rules and require IMDSv2."
   }
 }
+
+run "prebuilt_ami_skips_bootstrap_userdata" {
+  command = apply
+
+  variables {
+    instance_name = "nitro-prebuilt"
+    vpc_id        = "vpc-12345678"
+    subnet_id     = "subnet-12345678"
+    ami_id        = "ami-0c7701b4a14d1bea7"
+  }
+
+  assert {
+    condition     = aws_instance.nitro_host.ami == "ami-0c7701b4a14d1bea7" && length(data.aws_ssm_parameter.al2023_kernel_618) == 0 && aws_instance.nitro_host.user_data == null
+    error_message = "Providing a pre-built ami_id must skip the stock AL2023 lookup and user_data bootstrap."
+  }
+}
