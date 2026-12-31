@@ -6,7 +6,7 @@ Terraform module for preparing an EC2 parent instance to launch AWS Nitro Sandbo
 
 - AL2023 with the Nitro Sandbox-capable 6.18 kernel line
 - An EC2 instance with Nitro Enclaves enabled, IMDSv2 required, and encrypted gp3 root storage
-- Nitro Enclaves tooling and Firecracker 1.18.0 or later
+- Nitro Enclaves tooling and Firecracker 1.18.0 by default
 - A persistent boot-time memory pool for Nitro Sandbox guests
 - An SSM instance role and security group with no inbound rules
 
@@ -16,7 +16,8 @@ The module prepares the parent host. You provide the guest kernel, root filesyst
 
 ```hcl
 module "ec2_sandbox" {
-  source = "github.com/Roslaan001/terraform-aws-ec2-nitro-sandboxes"
+  source  = "Roslaan001/ec2-nitro-sandboxes/aws"
+  version = "0.1.3"
 
   instance_name               = "sandbox-host"
   vpc_id                      = aws_vpc.sandbox.id
@@ -55,7 +56,7 @@ After the first boot, the instance reboots once to activate the reserved memory 
 | `instance_type` | Nitro Sandbox-capable `x86_64` or `arm64` (Graviton) instance type, `xlarge` or larger | `string` | `"m6i.xlarge"` | no |
 | `associate_public_ip_address` | Assign a public IP when the subnet has an internet-gateway route | `bool` | `false` | no |
 | `memory_pool_gib` | Parent-instance memory reserved at boot for Nitro Sandboxes (`1`–`16`) | `number` | `4` | no |
-| `firecracker_version` | Firecracker release version to install (`1.18.0` or later) | `string` | `"1.18.0"` | no |
+| `firecracker_version` | Firecracker release version to install. The stock bootstrap verifies the SHA-256 checksum for `1.18.0`; later versions are not checksum-verified by this module version. | `string` | `"1.18.0"` | no |
 | `root_volume_size` | Encrypted root EBS volume size in GiB (`30`–`500`) | `number` | `50` | no |
 | `tags` | Tags applied to supported EC2 and IAM resources | `map(string)` | `{}` | no |
 
