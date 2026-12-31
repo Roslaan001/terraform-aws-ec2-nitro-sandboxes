@@ -21,7 +21,7 @@ variable "subnet_id" {
 }
 
 variable "ami_id" {
-  description = "Optional pre-built Nitro Sandbox parent AMI ID (for example from terraform-aws-ec2-nitro-sandbox-ami). When set, skips the stock AL2023 lookup and first-boot user_data bootstrap."
+  description = "Optional pre-built Nitro Sandbox parent AMI ID (for example from aws-ec2-nitro-sandbox-ami). When set, skips the stock AL2023 lookup and first-boot user_data bootstrap."
   type        = string
   default     = null
 
@@ -32,15 +32,28 @@ variable "ami_id" {
 }
 
 variable "instance_type" {
-  description = "Nitro Sandbox-capable x86_64 instance type, xlarge or larger."
+  description = "Nitro Sandbox-capable x86_64 or arm64 (Graviton) instance type, xlarge or larger."
   type        = string
   default     = "m6i.xlarge"
 
   validation {
     condition = anytrue([
-      for family in ["c5", "c5a", "c5n", "c6a", "c6i", "c6id", "c6in", "m5", "m5a", "m5n", "m6a", "m6i", "m6id", "m6in", "r5", "r5a", "r5b", "r5d", "r5dn", "r5n", "r6a", "r6i", "r6id", "r6in"] : startswith(var.instance_type, "${family}.")
+      for family in [
+        "c5", "c5a", "c5ad", "c5d", "c5n",
+        "c6a", "c6g", "c6gd", "c6gn", "c6i", "c6id", "c6in",
+        "c7a", "c7g", "c7gd", "c7gn", "c7i", "c7i-flex",
+        "c8a", "c8g", "c8gd", "c8gn", "c8i",
+        "m5", "m5a", "m5ad", "m5d", "m5dn", "m5n", "m5zn",
+        "m6a", "m6g", "m6gd", "m6i", "m6id", "m6idn", "m6in",
+        "m7a", "m7g", "m7gd", "m7i", "m7i-flex",
+        "m8a", "m8g", "m8gd", "m8i",
+        "r5", "r5a", "r5ad", "r5b", "r5d", "r5dn", "r5n",
+        "r6a", "r6g", "r6gd", "r6i", "r6id", "r6idn", "r6in",
+        "r7a", "r7g", "r7gd", "r7i", "r7iz",
+        "r8a", "r8g", "r8gd", "r8i"
+      ] : startswith(var.instance_type, "${family}.")
     ]) && can(regex("\\.(xlarge|[2-9][0-9]*xlarge|1[0-9]+xlarge)$", var.instance_type))
-    error_message = "instance_type must be a supported x86_64 Nitro Sandbox family and size xlarge or larger."
+    error_message = "instance_type must be a supported Nitro Sandbox family (x86_64 or Graviton arm64) and size xlarge or larger."
   }
 }
 

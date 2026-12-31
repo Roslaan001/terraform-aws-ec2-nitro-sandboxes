@@ -29,13 +29,13 @@ output "nitro_enclaves_enabled" {
 }
 
 output "firecracker_version" {
-  description = "Firecracker version installed by the parent host bootstrap."
-  value       = var.firecracker_version
+  description = "Firecracker version installed by the parent host bootstrap (null when a pre-built ami_id is supplied)."
+  value       = var.ami_id != null ? null : var.firecracker_version
 }
 
 output "memory_pool_gib" {
-  description = "GiB reserved at boot for Nitro Sandbox guests."
-  value       = var.memory_pool_gib
+  description = "GiB reserved at boot for Nitro Sandbox guests by the parent host bootstrap (null when a pre-built ami_id is supplied)."
+  value       = var.ami_id != null ? null : var.memory_pool_gib
 }
 
 output "ssm_connect_command" {

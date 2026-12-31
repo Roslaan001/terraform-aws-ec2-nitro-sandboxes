@@ -1,9 +1,14 @@
 data "aws_partition" "current" {}
 data "aws_region" "current" {}
 
+locals {
+  is_arm64 = can(regex("^[a-z]+[0-9]+g[a-z]*\\.", var.instance_type))
+  ssm_arch = local.is_arm64 ? "arm64" : "x86_64"
+}
+
 data "aws_ssm_parameter" "al2023_kernel_618" {
   count = var.ami_id == null ? 1 : 0
-  name  = "/aws/service/ami-amazon-linux-latest/al2023-ami-kernel-6.18-x86_64"
+  name  = "/aws/service/ami-amazon-linux-latest/al2023-ami-kernel-6.18-${local.ssm_arch}"
 }
 
 resource "aws_security_group" "nitro_host" {
@@ -86,6 +91,14 @@ resource "aws_instance" "nitro_host" {
     archive="/tmp/firecracker.tgz"
     release_url="https://github.com/firecracker-microvm/firecracker/releases/download/v$${firecracker_version}/firecracker-v$${firecracker_version}-$${architecture}.tgz"
     curl --fail --location --silent --show-error "$${release_url}" --output "$${archive}"
+    if [[ "$${firecracker_version}" == "1.18.0" ]]; then
+      if [[ "$${architecture}" == "aarch64" ]]; then
+        expected_sha256="2a6130ff0338901ff9d7fbd73ce046c6b1c6123889dc84a34d678aa53bd0c0c2"
+      else
+        expected_sha256="1ac8eec866dd5eea14efecf6323e22b23eea24054545338a5b34bc5bca6623cd"
+      fi
+      echo "$${expected_sha256}  $${archive}" | sha256sum -c -
+    fi
     tar -xzf "$${archive}" -C /tmp
     install -m 0755 "/tmp/release-v$${firecracker_version}-$${architecture}/firecracker-v$${firecracker_version}-$${architecture}" /usr/local/bin/firecracker
     firecracker --version

@@ -27,7 +27,7 @@ module "ec2_sandbox" {
 }
 ```
 
-The subnet must provide HTTPS access to Systems Manager, Amazon Linux repositories, and GitHub release assets when bootstrapping from stock AL2023. To skip first-boot provisioning and reboot, pass a pre-built regional AMI from [terraform-aws-ec2-nitro-sandbox-ami](https://github.com/Roslaan001/terraform-aws-ec2-nitro-sandbox-ami) in `ami_id`. Use VPC endpoints or a NAT path for private subnets. The included example uses a public subnet and assigns a public IP while keeping inbound traffic blocked.
+The subnet must provide HTTPS access to Systems Manager, Amazon Linux repositories, and GitHub release assets when bootstrapping from stock AL2023. To skip first-boot provisioning and reboot, pass a pre-built regional AMI from [aws-ec2-nitro-sandbox-ami](https://github.com/Roslaan001/aws-ec2-nitro-sandbox-ami) in `ami_id`. Use VPC endpoints or a NAT path for private subnets. The included example uses a public subnet and assigns a public IP while keeping inbound traffic blocked.
 
 ## Run the example
 
@@ -52,7 +52,7 @@ After the first boot, the instance reboots once to activate the reserved memory 
 | `instance_name` | Name tag and resource prefix for the EC2 Nitro Sandbox parent host | `string` | `"nitro-sandbox-host"` | no |
 | `environment` | Environment label applied to resources | `string` | `"dev"` | no |
 | `ami_id` | Optional pre-built Nitro Sandbox parent AMI ID (skips stock AL2023 lookup and first-boot bootstrap when set) | `string` | `null` | no |
-| `instance_type` | Nitro Sandbox-capable x86_64 instance type, `xlarge` or larger | `string` | `"m6i.xlarge"` | no |
+| `instance_type` | Nitro Sandbox-capable `x86_64` or `arm64` (Graviton) instance type, `xlarge` or larger | `string` | `"m6i.xlarge"` | no |
 | `associate_public_ip_address` | Assign a public IP when the subnet has an internet-gateway route | `bool` | `false` | no |
 | `memory_pool_gib` | Parent-instance memory reserved at boot for Nitro Sandboxes (`1`–`16`) | `number` | `4` | no |
 | `firecracker_version` | Firecracker release version to install (`1.18.0` or later) | `string` | `"1.18.0"` | no |
@@ -69,13 +69,13 @@ After the first boot, the instance reboots once to activate the reserved memory 
 | `security_group_id` | Security group ID (no inbound rules configured) |
 | `iam_role_arn` | IAM role attached to the instance profile for Systems Manager access |
 | `nitro_enclaves_enabled` | Whether Nitro Enclaves hardware support is enabled on the instance |
-| `firecracker_version` | Firecracker version installed by the parent host bootstrap |
-| `memory_pool_gib` | GiB reserved at boot for Nitro Sandbox guests |
+| `firecracker_version` | Firecracker version installed by the parent host bootstrap (`null` when `ami_id` is set) |
+| `memory_pool_gib` | GiB reserved at boot for Nitro Sandbox guests by the parent host bootstrap (`null` when `ami_id` is set) |
 | `ssm_connect_command` | AWS CLI command to open a Systems Manager session to the parent instance |
 
 ## Related repositories
 
-- [EC2 Nitro Sandbox parent AMI](https://github.com/Roslaan001/terraform-aws-ec2-nitro-sandbox-ami)
+- [EC2 Nitro Sandbox parent AMI](https://github.com/Roslaan001/aws-ec2-nitro-sandbox-ami)
 - [Reusable EKS workload module](https://github.com/Roslaan001/terraform-aws-eks-nitro-sandbox-workload)
 - [ECS Nitro Sandboxes](https://github.com/Roslaan001/terraform-aws-ecs-nitro-sandboxes)
 
