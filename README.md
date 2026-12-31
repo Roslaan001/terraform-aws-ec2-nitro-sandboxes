@@ -44,6 +44,19 @@ terraform destroy
 
 After the first boot, the instance reboots once to activate the reserved memory pool. Wait for SSM to report the instance online, then verify `firecracker --version`, `uname -r`, and the reserved pool in `dmesg` before launching a guest.
 
+## Requirements
+
+| Name | Version |
+| --- | --- |
+| `terraform` | `>= 1.6.0` |
+| `aws` | `>= 6.0.0` |
+
+## Providers
+
+| Name | Version |
+| --- | --- |
+| `aws` | `>= 6.0.0` |
+
 ## Inputs
 
 | Name | Description | Type | Default | Required |
