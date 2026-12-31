@@ -76,7 +76,7 @@ After the first boot, the instance reboots once to activate the reserved memory 
 ## Related repositories
 
 - [EC2 Nitro Sandbox parent AMI](https://github.com/Roslaan001/aws-ec2-nitro-sandbox-ami)
-- [Reusable EKS workload module](https://github.com/Roslaan001/terraform-aws-eks-nitro-sandbox-workload)
+- [EKS Nitro Sandbox cluster and workload modules](https://github.com/Roslaan001/terraform-aws-eks-nitro-sandbox-cluster)
 - [ECS Nitro Sandboxes](https://github.com/Roslaan001/terraform-aws-ecs-nitro-sandboxes)
 
 ## License
